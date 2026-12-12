@@ -1,1 +1,120 @@
 
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Break King</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#092d24;color:white;font-family:Arial;text-align:center}
+header{background:#064b38;padding:18px;font-size:25px;font-weight:bold}
+#game{max-width:600px;margin:auto;padding:15px}
+.panel{background:#125b43;border-radius:14px;padding:15px;margin:12px 0}
+.cards{display:flex;justify-content:center;gap:7px;flex-wrap:wrap}
+.card{background:white;color:#111;border:0;border-radius:8px;width:53px;height:78px;font-size:20px;font-weight:bold;cursor:pointer}
+.red{color:#d00}
+button,select{padding:12px;border:0;border-radius:9px;font-size:16px;margin:5px}
+button{background:#ffd34e;color:#222;font-weight:bold}
+button:disabled{opacity:.4}
+#status{min-height:45px}
+#table{font-size:24px;min-height:65px;padding:12px}
+.small{font-size:14px;color:#d8eee5}
+</style>
+</head>
+<body>
+<header>👑 CALL BREAK KING</header>
+<div id="game">
+<div class="panel">
+<div>आपकी बोली चुनें</div>
+<select id="bid">
+<option value="1">1</option><option value="2">2</option>
+<option value="3">3</option><option value="4">4</option>
+<option value="5">5</option><option value="6">6</option>
+<option value="7">7</option><option value="8">8</option>
+<option value="9">9</option><option value="10">10</option>
+</select>
+<button id="start" onclick="startGame()">गेम शुरू करें</button>
+<div id="status">नई बाजी शुरू करने के लिए क्लिक करें।</div>
+</div>
+<div class="panel">
+<div>खेलने की मेज</div>
+<div id="table">🂠 🂠 🂠 🂠</div>
+<div id="turns" class="small"></div>
+</div>
+<div class="panel">
+<div>आपके पत्ते — खेलने के लिए एक पत्ता चुनें</div>
+<div id="hand" class="cards"></div>
+</div>
+<div class="panel">
+<b>स्कोर</b>
+<div id="scores">आप: 0 | खिलाड़ी 2: 0 | खिलाड़ी 3: 0 | खिलाड़ी 4: 0</div>
+</div>
+<button onclick="location.reload()">नई बाजी</button>
+</div>
+<script>
+const suits=["♠","♥","♦","♣"];
+let hands=[],played=[],scores=[0,0,0,0],trick=[],turn=0,leadSuit=null,round=0;
+function deck(){
+ let d=[];
+ for(let s of suits)for(let n=2;n<=14;n++)d.push({s,n});
+ return d.sort(()=>Math.random()-.5);
+}
+function name(c){return (c.n<=10?c.n:c.n===11?"J":c.n===12?"Q":c.n===13?"K":"A")+c.s}
+function startGame(){
+ hands=[[],[],[],[]];played=[];trick=[];turn=0;round=0;
+ let d=deck();
+ for(let i=0;i<52;i++)hands[i%4].push(d[i]);
+ hands.forEach(h=>h.sort((a,b)=>suits.indexOf(a.s)-suits.indexOf(b.s)||a.n-b.n));
+ document.getElementById("start").disabled=true;
+ document.getElementById("bid").disabled=true;
+ document.getElementById("status").textContent="आपकी बोली: "+document.getElementById("bid").value+". आपकी चाल है!";
+ render(); 
+}
+function render(){
+ document.getElementById("hand").innerHTML=hands[0].map((c,i)=>
+ `<button class="card ${c.s==="♥"||c.s==="♦"?"red":""}" onclick="playCard(${i})">${name(c)}</button>`).join("");
+ document.getElementById("table").textContent=trick.map(x=>x.p===0?"आप: "+name(x.c):"खिलाड़ी "+(x.p+1)+": 🂠").join(" | ")||"पत्ते खेलने की प्रतीक्षा";
+ document.getElementById("turns").textContent="बाजी "+(round+1)+" / 13";
+ document.getElementById("scores").textContent=scores.map((s,i)=>(i===0?"आप":"खिलाड़ी "+(i+1))+": "+s).join(" | ");
+}
+function playCard(i){
+ if(turn!==0||!hands[0][i])return;
+ let c=hands[0][i];
+ if(leadSuit&&!hands[0].some(x=>x.s===leadSuit)&&c.s!==leadSuit){
+ }else if(leadSuit&&c.s!==leadSuit&&hands[0].some(x=>x.s===leadSuit)){
+ alert("पहले उसी रंग का पत्ता चलें!");return;
+ }
+ if(!leadSuit)leadSuit=c.s;
+ trick.push({p:0,c});hands[0].splice(i,1);
+ turn=1;render();computer();
+}
+function computer(){
+ if(trick.length===4){finishTrick();return}
+ let h=hands[turn],choices=h.filter(c=>c.s===leadSuit);
+ if(!choices.length)choices=h;
+ let c=choices[Math.floor(Math.random()*choices.length)];
+ trick.push({p:turn,c});h.splice(h.indexOf(c),1);
+ turn=(turn+1)%4;render();
+ if(turn===0){finishTrick();return}
+ setTimeout(computer,450);
+}
+function finishTrick(){
+ let best=trick[0];
+ for(let x of trick.slice(1)){
+ if((x.c.s===best.c.s&&x.c.n>best.c.n)||(x.c.s==="♠"&&best.c.s!=="♠"))best=x;
+ }
+ scores[best.p]++;round++;
+ document.getElementById("status").textContent=(best.p===0?"आपने":"खिलाड़ी "+(best.p+1)+" ने")+" यह बाजी जीती!";
+ trick=[];leadSuit=null;turn=best.p;
+ if(round===13){
+ let bid=Number(document.getElementById("bid").value);
+ document.getElementById("status").textContent="बाजी खत्म! आपके अंक: "+scores[0]+". आपकी बोली: "+bid+".";
+ document.getElementById("start").disabled=false;
+ document.getElementById("bid").disabled=false;
+ }else{render();if(turn!==0)setTimeout(computer,600)}
+}
+</script>
+</body>
+</html>
+
