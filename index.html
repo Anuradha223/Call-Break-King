@@ -7,114 +7,204 @@
 <title>Call Break King</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#092d24;color:white;font-family:Arial;text-align:center}
+body{margin:0;background:#082c22;color:white;font-family:Arial,sans-serif;text-align:center}
 header{background:#064b38;padding:18px;font-size:25px;font-weight:bold}
-#game{max-width:600px;margin:auto;padding:15px}
-.panel{background:#125b43;border-radius:14px;padding:15px;margin:12px 0}
-.cards{display:flex;justify-content:center;gap:7px;flex-wrap:wrap}
-.card{background:white;color:#111;border:0;border-radius:8px;width:53px;height:78px;font-size:20px;font-weight:bold;cursor:pointer}
-.red{color:#d00}
-button,select{padding:12px;border:0;border-radius:9px;font-size:16px;margin:5px}
-button{background:#ffd34e;color:#222;font-weight:bold}
-button:disabled{opacity:.4}
-#status{min-height:45px}
-#table{font-size:24px;min-height:65px;padding:12px}
-.small{font-size:14px;color:#d8eee5}
+#game{max-width:650px;margin:auto;padding:12px}
+.panel{background:#125b43;border-radius:14px;padding:14px;margin:12px 0}
+button,select{padding:11px;border:0;border-radius:9px;font-size:16px;margin:4px}
+button{background:#ffd34e;color:#222;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+.cards{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:12px}
+.card{background:#fff;color:#111;width:48px;height:72px;padding:5px 2px;font-size:19px;border:2px solid #ddd;border-radius:8px}
+.red{color:#d00000}
+.card:disabled{opacity:.55}
+#table{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;min-height:75px;align-items:center}
+.played{background:#fff;color:#111;border-radius:9px;padding:10px 8px;min-width:65px;font-weight:bold}
+.played.red{color:#d00000}
+#status{min-height:42px;line-height:1.5}
+.small{font-size:13px;color:#d8eee5}
+.scoreline{display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px}
+.scorebox{background:#064b38;border-radius:8px;padding:9px;min-width:110px}
 </style>
 </head>
 <body>
 <header>👑 CALL BREAK KING</header>
+
 <div id="game">
-<div class="panel">
-<div>आपकी बोली चुनें</div>
-<select id="bid">
-<option value="1">1</option><option value="2">2</option>
-<option value="3">3</option><option value="4">4</option>
-<option value="5">5</option><option value="6">6</option>
-<option value="7">7</option><option value="8">8</option>
-<option value="9">9</option><option value="10">10</option>
-</select>
-<button id="start" onclick="startGame()">गेम शुरू करें</button>
-<div id="status">नई बाजी शुरू करने के लिए क्लिक करें।</div>
+ <div class="panel">
+  <div><b>आपकी बोली चुनें</b></div>
+  <select id="bid">
+   <option value="1">1</option><option value="2">2</option>
+   <option value="3" selected>3</option><option value="4">4</option>
+   <option value="5">5</option><option value="6">6</option>
+   <option value="7">7</option><option value="8">8</option>
+   <option value="9">9</option><option value="10">10</option>
+   <option value="11">11">11</option>
+   <option value="12">12</option><option value="13">13</option>
+  </select>
+  <button id="start" onclick="startGame()">गेम शुरू करें</button>
+  <div id="status">अपनी बोली चुनकर गेम शुरू करें।</div>
+ </div>
+
+ <div class="panel">
+  <b>खेलने की मेज</b>
+  <div id="table">🂠 🂠 🂠 🂠</div>
+  <div id="turns" class="small">बाजी 1 / 13</div>
+ </div>
+
+ <div class="panel">
+  <b>आपके पत्ते</b>
+  <div class="small">अपनी बारी आने पर पत्ते पर क्लिक करें।</div>
+  <div id="hand" class="cards">गेम शुरू करें</div>
+ </div>
+
+ <div class="panel">
+  <b>स्कोर और बोली</b>
+  <div id="scores" class="scoreline"></div>
+ </div>
+
+ <button onclick="startGame()">नई बाजी खेलें</button>
 </div>
-<div class="panel">
-<div>खेलने की मेज</div>
-<div id="table">🂠 🂠 🂠 🂠</div>
-<div id="turns" class="small"></div>
-</div>
-<div class="panel">
-<div>आपके पत्ते — खेलने के लिए एक पत्ता चुनें</div>
-<div id="hand" class="cards"></div>
-</div>
-<div class="panel">
-<b>स्कोर</b>
-<div id="scores">आप: 0 | खिलाड़ी 2: 0 | खिलाड़ी 3: 0 | खिलाड़ी 4: 0</div>
-</div>
-<button onclick="location.reload()">नई बाजी</button>
-</div>
+
 <script>
 const suits=["♠","♥","♦","♣"];
-let hands=[],played=[],scores=[0,0,0,0],trick=[],turn=0,leadSuit=null,round=0;
-function deck(){
+const suitNames={"♠":"हुकुम","♥":"पान","♦":"ईंट","♣":"चिड़ी"};
+let hands=[],scores=[0,0,0,0],trick=[];
+let bids=[0,0,0,0],tricks=[0,0,0,0];
+let currentPlayer=0,leadSuit=null,round=0,active=false,gameToken=0;
+
+function cardName(c){
+ return (c.n<=10?c.n:c.n===11?"J":c.n===12?"Q":c.n===13?"K":"A")+c.s;
+}
+function makeDeck(){
  let d=[];
  for(let s of suits)for(let n=2;n<=14;n++)d.push({s,n});
- return d.sort(()=>Math.random()-.5);
+ for(let i=d.length-1;i>0;i--){
+  let j=Math.floor(Math.random()*(i+1));
+  [d[i],d[j]]=[d[j],d[i]];
+ }
+ return d;
 }
-function name(c){return (c.n<=10?c.n:c.n===11?"J":c.n===12?"Q":c.n===13?"K":"A")+c.s}
 function startGame(){
- hands=[[],[],[],[]];played=[];trick=[];turn=0;round=0;
- let d=deck();
+ gameToken++;
+ const token=gameToken;
+ hands=[[],[],[],[]];
+ trick=[];tricks=[0,0,0,0];bids=[0,0,0,0];
+ round=0;leadSuit=null;currentPlayer=0;active=true;
+ let d=makeDeck();
  for(let i=0;i<52;i++)hands[i%4].push(d[i]);
  hands.forEach(h=>h.sort((a,b)=>suits.indexOf(a.s)-suits.indexOf(b.s)||a.n-b.n));
+
+ bids[0]=Number(document.getElementById("bid").value);
+ for(let p=1;p<4;p++){
+  let high=hands[p].filter(c=>c.n>=12).length;
+  let spades=hands[p].filter(c=>c.s==="♠").length;
+  bids[p]=Math.max(1,Math.min(5,Math.round(1+high*.45+spades*.2)));
+ }
  document.getElementById("start").disabled=true;
  document.getElementById("bid").disabled=true;
- document.getElementById("status").textContent="आपकी बोली: "+document.getElementById("bid").value+". आपकी चाल है!";
- render(); 
+ setStatus("आपकी बोली "+bids[0]+" है। आपकी चाल है।");
+ render();
+}
+function setStatus(t){
+ document.getElementById("status").textContent=t;
 }
 function render(){
- document.getElementById("hand").innerHTML=hands[0].map((c,i)=>
- `<button class="card ${c.s==="♥"||c.s==="♦"?"red":""}" onclick="playCard(${i})">${name(c)}</button>`).join("");
- document.getElementById("table").textContent=trick.map(x=>x.p===0?"आप: "+name(x.c):"खिलाड़ी "+(x.p+1)+": 🂠").join(" | ")||"पत्ते खेलने की प्रतीक्षा";
+ document.getElementById("hand").innerHTML=hands[0].map((c,i)=>{
+  let red=c.s==="♥"||c.s==="♦";
+  let disabled=!active||currentPlayer!==0||!validCard(c);
+  return `<button class="card ${red?"red":""}" ${disabled?"disabled":""} onclick="playHuman(${i})">${cardName(c)}</button>`;
+ }).join("");
+ document.getElementById("table").innerHTML=trick.map(x=>{
+  let red=x.c.s==="♥"||x.c.s==="♦";
+  return `<div class="played ${red?"red":""}">${x.p===0?"आप":"खिलाड़ी "+(x.p+1)}<br>${cardName(x.c)}</div>`;
+ }).join("")||"अगली चाल का इंतजार";
  document.getElementById("turns").textContent="बाजी "+(round+1)+" / 13";
- document.getElementById("scores").textContent=scores.map((s,i)=>(i===0?"आप":"खिलाड़ी "+(i+1))+": "+s).join(" | ");
+ document.getElementById("scores").innerHTML=scores.map((s,i)=>
+ `<div class="scorebox">${i===0?"आप":"खिलाड़ी "+(i+1)}<br>स्कोर: ${s}<br>बोली: ${bids[i]}<br>जीती बाजियां: ${tricks[i]}</div>`
+ ).join("");
 }
-function playCard(i){
- if(turn!==0||!hands[0][i])return;
+function validCard(c){
+ if(!leadSuit)return true;
+ if(c.s===leadSuit)return true;
+ return !hands[0].some(x=>x.s===leadSuit);
+}
+function playHuman(i){
+ if(!active||currentPlayer!==0)return;
  let c=hands[0][i];
- if(leadSuit&&!hands[0].some(x=>x.s===leadSuit)&&c.s!==leadSuit){
- }else if(leadSuit&&c.s!==leadSuit&&hands[0].some(x=>x.s===leadSuit)){
- alert("पहले उसी रंग का पत्ता चलें!");return;
+ if(!c)return;
+ if(!validCard(c)){
+  setStatus("पहले "+suitNames[leadSuit]+" का पत्ता चलें!");
+  return;
  }
- if(!leadSuit)leadSuit=c.s;
- trick.push({p:0,c});hands[0].splice(i,1);
- turn=1;render();computer();
+ playCard(0,i);
 }
-function computer(){
- if(trick.length===4){finishTrick();return}
- let h=hands[turn],choices=h.filter(c=>c.s===leadSuit);
- if(!choices.length)choices=h;
+function playCard(p,i){
+ let c=hands[p][i];
+ if(!c)return;
+ if(!leadSuit)leadSuit=c.s;
+ hands[p].splice(i,1);
+ trick.push({p,c});
+ currentPlayer=(p+1)%4;
+ render();
+ if(trick.length===4){
+  setTimeout(finishTrick,650);
+ }else if(currentPlayer!==0){
+  setStatus("खिलाड़ी "+(currentPlayer+1)+" की चाल...");
+  const token=gameToken;
+  setTimeout(()=>{if(token===gameToken)computerPlay(token)},550);
+ }else{
+  setStatus("आपकी चाल है। एक पत्ता चुनें।");
+ }
+}
+function computerPlay(token){
+ if(token!==gameToken||!active||currentPlayer===0)return;
+ let h=hands[currentPlayer];
+ let choices=leadSuit?h.filter(c=>c.s===leadSuit):h.slice();
+ if(!choices.length)choices=h.slice();
  let c=choices[Math.floor(Math.random()*choices.length)];
- trick.push({p:turn,c});h.splice(h.indexOf(c),1);
- turn=(turn+1)%4;render();
- if(turn===0){finishTrick();return}
- setTimeout(computer,450);
+ let i=h.indexOf(c);
+ playCard(currentPlayer,i);
 }
 function finishTrick(){
- let best=trick[0];
+ if(!active||trick.length!==4)return;
+ let lead=trick[0].c.s;
+ let winner=trick[0];
  for(let x of trick.slice(1)){
- if((x.c.s===best.c.s&&x.c.n>best.c.n)||(x.c.s==="♠"&&best.c.s!=="♠"))best=x;
+  if(x.c.s==="♠"&&winner.c.s!=="♠")winner=x;
+  else if(x.c.s===winner.c.s&&x.c.n>winner.c.n)winner=x;
+  else if(x.c.s===lead&&winner.c.s!== "♠"&&winner.c.s!==lead)winner=x;
  }
- scores[best.p]++;round++;
- document.getElementById("status").textContent=(best.p===0?"आपने":"खिलाड़ी "+(best.p+1)+" ने")+" यह बाजी जीती!";
- trick=[];leadSuit=null;turn=best.p;
+ tricks[winner.p]++;
+ round++;
+ let winnerName=winner.p===0?"आपने":"खिलाड़ी "+(winner.p+1)+" ने";
+ trick=[];leadSuit=null;currentPlayer=winner.p;
+ render();
+ setStatus(winnerName+" बाजी जीती! कुल बाजियां: "+tricks[winner.p]);
  if(round===13){
- let bid=Number(document.getElementById("bid").value);
- document.getElementById("status").textContent="बाजी खत्म! आपके अंक: "+scores[0]+". आपकी बोली: "+bid+".";
+  setTimeout(endGame,700);
+ }else if(currentPlayer!==0){
+  const token=gameToken;
+  setTimeout(()=>{if(token===gameToken)computerPlay(token)},700);
+ }else{
+  setStatus("आपने बाजी जीती! अब आपकी चाल है।");
+ }
+}
+function endGame(){
+ active=false;
+ let results=[];
+ for(let i=0;i<4;i++){
+  let pts=tricks[i]>=bids[i]?
+   bids[i]+(tricks[i]-bids[i])*0.1:-bids[i];
+  scores[i]=Math.round((scores[i]+pts)*10)/10;
+  results.push((i===0?"आप":"खिलाड़ी "+(i+1))+": "+pts+" अंक");
+ }
+ render();
+ setStatus("बाजी खत्म! "+results.join(" | "));
  document.getElementById("start").disabled=false;
  document.getElementById("bid").disabled=false;
- }else{render();if(turn!==0)setTimeout(computer,600)}
+ document.getElementById("hand").innerHTML="बाजी खत्म! नई बाजी खेलने के लिए क्लिक करें।";
 }
 </script>
 </body>
 </html>
-
